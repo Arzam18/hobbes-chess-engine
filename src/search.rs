@@ -198,8 +198,14 @@ fn alpha_beta<NODE: NodeType>(
     }
 
     // If drawn by repetition, insufficient material or fifty move rule, return a draw score.
-    if ply > 0 && is_draw(td, board) {
-        return score::DRAW;
+    if ply > 0 {
+        if is_repetition(board, td) || board.is_insufficient_material() {
+            return score::DRAW;
+        }
+
+        if let Some(score) = board.fifty_move_rule_score(in_check, ply) {
+            return score;
+        }
     }
 
     // If the maximum depth is reached, return the static evaluation of the position
@@ -432,6 +438,11 @@ fn alpha_beta<NODE: NodeType>(
                     return score;
                 }
             }
+            // NMP 'near miss' reduction: if making a null move only just fails to beat beta, a
+            // real move will likely beat it. So we reduce the search depth.
+            if score >= beta - nmp_near_miss_margin() {
+                depth -= 1;
+            }
         }
     }
 
@@ -513,10 +524,10 @@ fn alpha_beta<NODE: NodeType>(
                 let double_margin = se_dext_margin(is_quiet) + se_dext_pv_margin() * pv_node as i32;
                 extension += (singular_score < s_beta - double_margin) as i32;
 
-                let triple_margin = se_text_margin(is_quiet) + se_text_pv_margin() * pv_node as i32;
+                let triple_margin = se_text_margin() + se_text_pv_margin() * pv_node as i32;
                 extension += (is_quiet && singular_score < s_beta - triple_margin) as i32;
-            } else if s_beta >= beta {
-                return (s_beta * s_depth + beta) / (s_depth + 1);
+            } else if singular_score >= beta {
+                return lerp(singular_score, beta, multicut_lerp_factor());
             } else if tt_score >= beta {
                 extension = -3 + pv_node as i32;
             } else if cut_node {
@@ -646,8 +657,7 @@ fn alpha_beta<NODE: NodeType>(
         // Bad Noisy Pruning
         // Skip bad noisies when the static evaluation + some margin is still below alpha.
         let futility_margin = static_eval + bnp_base() + bnp_scale() * lmr_depth;
-        if !pv_node
-            && !in_check
+        if !in_check
             && lmr_depth < bnp_max_depth()
             && move_picker.stage() == BadNoisies
             && futility_margin <= alpha
@@ -1121,8 +1131,14 @@ fn qs(board: &Board, td: &mut ThreadData, mut alpha: i32, beta: i32, ply: usize)
     }
 
     // If drawn by repetition, insufficient material or fifty move rule, return zero.
-    if ply > 0 && is_draw(td, board) {
-        return score::DRAW;
+    if ply > 0 {
+        if is_repetition(board, td) || board.is_insufficient_material() {
+            return score::DRAW;
+        }
+
+        if let Some(score) = board.fifty_move_rule_score(in_check, ply) {
+            return score;
+        }
     }
 
     // If the maximum depth is reached, return the static evaluation of the position.
@@ -1329,10 +1345,6 @@ fn unmake_move(td: &mut ThreadData, ply: usize) {
     td.stack[ply].captured = None;
     td.keys.pop();
     td.nnue.undo();
-}
-
-fn is_draw(td: &ThreadData, board: &Board) -> bool {
-    board.is_fifty_move_rule() || board.is_insufficient_material() || is_repetition(board, td)
 }
 
 fn is_repetition(board: &Board, td: &ThreadData) -> bool {

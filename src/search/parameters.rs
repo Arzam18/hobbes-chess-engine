@@ -26,6 +26,7 @@ tunable_params! {
     nmp_red_eval_mult            = 597, 256..=1024,        true;
     nmp_red_eval_max             = 1116, 512..=2048,       true;
     nmp_red_div                  = 123, 64..=256,          true;
+    nmp_near_miss_margin         = 60, 0..=100,            true;
     iir_min_depth                = 4, 1..=10,              false;
     iir_tt_depth_offset          = 4, 1..=6,               false;
     cutnode_red_min_depth        = 8, 4..=12,              false;
@@ -88,14 +89,14 @@ tunable_params! {
     se_beta_quiet_div            = 52, 40..=100,           true;
     se_beta_history_div          = 1019, 512..=2048,       true;
     se_dext_quiet_margin         = 10, 0..=30,             true;
-    se_text_quiet_margin         = 48, 20..=120,           true;
+    se_text_margin               = 48, 20..=120,           true;
     se_beta_noisy_base           = 59, 0..=100,            true;
     se_beta_noisy_scale          = 17, 16..=48,            true;
     se_beta_noisy_div            = 55, 40..=100,           true;
     se_dext_noisy_margin         = 7, 0..=30,              true;
-    se_text_noisy_margin         = 73, 20..=120,           true;
     se_dext_pv_margin            = 96, 0..=200,            true;
     se_text_pv_margin            = 98, 0..=200,            true;
+    multicut_lerp_factor         = 50, 0..=100,            true;
     ldse_max_depth               = 7, 1..=12,              false;
     ldse_margin                  = 26, 0..=80,             true;
     ldse_dext_tt_depth_offset    = 3, 1..=5,               false;
@@ -345,14 +346,5 @@ pub fn se_dext_margin(is_quiet: bool) -> i32 {
         se_dext_quiet_margin()
     } else {
         se_dext_noisy_margin()
-    }
-}
-
-#[inline]
-pub fn se_text_margin(is_quiet: bool) -> i32 {
-    if is_quiet {
-        se_text_quiet_margin()
-    } else {
-        se_text_noisy_margin()
     }
 }
